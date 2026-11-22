@@ -139,8 +139,8 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-5 py-3">Item</th>
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 hidden md:table-cell">Category</th>
                   <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3">Stock</th>
-                  {!isTechnician && <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 hidden lg:table-cell">Purchase Price</th>}
-                  {!isTechnician && <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 hidden lg:table-cell">Selling Price</th>}
+                  {!isTechnician && <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 hidden lg:table-cell print:table-cell">Purchase Price</th>}
+                  {!isTechnician && <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 hidden lg:table-cell print:table-cell">Selling Price</th>}
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 hidden md:table-cell">Location</th>
                   <th className="px-4 py-3 print:hidden" />
                 </tr>
@@ -180,12 +180,12 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                         )}
                       </td>
                       {!isTechnician && (
-                        <td className="px-4 py-3.5 text-right hidden lg:table-cell text-sm text-slate-600">
+                        <td className="px-4 py-3.5 text-right hidden lg:table-cell print:table-cell text-sm text-slate-600">
                           {formatCurrency(item.purchase_price)}
                         </td>
                       )}
                       {!isTechnician && (
-                        <td className="px-4 py-3.5 text-right hidden lg:table-cell text-sm font-semibold text-slate-900">
+                        <td className="px-4 py-3.5 text-right hidden lg:table-cell print:table-cell text-sm font-semibold text-slate-900">
                           {formatCurrency(item.selling_price)}
                         </td>
                       )}

@@ -15,6 +15,9 @@ for (const marker of [
   'px-4 py-3 print:hidden',
   'px-4 py-3.5 text-right print:hidden',
   'print-report bg-white rounded-xl',
+  'hidden lg:table-cell print:table-cell',
+  '>Purchase Price</th>',
+  '>Selling Price</th>',
 ]) {
   assert.ok(inventory.includes(marker), `inventory print report missing: ${marker}`)
 }
