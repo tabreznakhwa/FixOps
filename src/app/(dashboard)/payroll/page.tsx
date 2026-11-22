@@ -6,6 +6,8 @@ import { BarChart3, Users, Clock, BookOpen } from 'lucide-react'
 import { WPSExportButton } from './WPSExportButton'
 import Link from 'next/link'
 import { withReturnTo } from '@/lib/backNav'
+import { OrgLetterhead } from '@/components/print/OrgLetterhead'
+import { PrintActions } from '@/components/print/PrintActions'
 
 export const metadata = { title: 'Payroll' }
 
@@ -57,12 +59,16 @@ export default async function PayrollPage() {
 
   return (
     <div className="animate-fade-in">
+      <div className="hidden print:block px-8 pt-8">
+        <OrgLetterhead title="Payroll Report" subtitle={`${staff.length} active employee${staff.length === 1 ? '' : 's'} · Monthly bill ${formatCurrency(totalMonthlyBill)}`} />
+      </div>
       <Header
         title="Payroll"
         subtitle="Salary management & payroll processing"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 print:hidden">
             <RefreshButton />
+            <PrintActions label="Print Report" />
             <Link href={withReturnTo('/payroll/guide', '/payroll')}
               className="flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-700 text-sm font-semibold rounded-lg hover:bg-slate-50 transition">
               <BookOpen className="w-4 h-4" /> User Guide
@@ -100,7 +106,7 @@ export default async function PayrollPage() {
 
         {/* Staff Payroll Table */}
         {staff.length > 0 && (
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="print-report bg-white rounded-xl border border-slate-200 overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <h3 className="font-semibold text-slate-900">Staff Payroll Breakdown</h3>
               <span className="text-xs text-slate-500">{staff.length} employees</span>
@@ -175,7 +181,7 @@ export default async function PayrollPage() {
           </div>
         )}
 
-        <div className="bg-white rounded-xl border border-slate-200 p-5">
+        <div className="bg-white rounded-xl border border-slate-200 p-5 print:hidden">
           <h3 className="font-semibold text-slate-900 mb-3">Payroll Processing</h3>
           <p className="text-sm text-slate-500 mb-4">
             Generate payslips, process deductions, and export WPS-compliant salary files.

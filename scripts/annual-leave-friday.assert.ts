@@ -58,6 +58,21 @@ for (const marker of [
   assert.ok(hardening.includes(marker), `Friday annual-leave hardening missing: ${marker}`)
 }
 
+const backfill = read('supabase/migrations/073_backfill_annual_leave_fridays.sql')
+for (const marker of [
+  "application.status = 'approved'",
+  "application.leave_type = 'annual_leave'",
+  'extract(isodow from leave_day) = 5',
+  "'unpaid_leave'",
+  "'Approved annual leave'",
+  'not exists (\n      select 1\n      from public.salary_runs run',
+  'An approved annual-leave Friday has conflicting attendance',
+  'set requested_days = materialized.day_count',
+  "set_config('fixops.allow_leave_attendance_write', 'true', true)",
+]) {
+  assert.ok(backfill.includes(marker), `annual-leave Friday backfill missing: ${marker}`)
+}
+
 const employeeUi = read('src/app/(dashboard)/my-leave/MyLeaveDashboard.tsx')
 assert.ok(employeeUi.includes('Annual leave counts every calendar day, including Friday.'))
 assert.ok(employeeUi.includes("form.leave_type === 'annual_leave'"))

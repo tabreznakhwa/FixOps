@@ -8,6 +8,8 @@ import { SearchBar } from '@/components/ui/SearchBar'
 import { InventoryFilters } from './InventoryFilters'
 import { Suspense } from 'react'
 import { currentPath, withReturnTo } from '@/lib/backNav'
+import { OrgLetterhead } from '@/components/print/OrgLetterhead'
+import { PrintActions } from '@/components/print/PrintActions'
 
 export const metadata = { title: 'Inventory' }
 
@@ -63,12 +65,16 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="animate-fade-in">
+      <div className="hidden print:block px-8 pt-8">
+        <OrgLetterhead title="Inventory Report" subtitle={`${items.length} active item${items.length === 1 ? '' : 's'} · Stock value ${formatCurrency(totalValue)}`} />
+      </div>
       <Header
         title="Inventory"
         subtitle="Parts and materials management"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 print:hidden">
             <RefreshButton />
+            <PrintActions label="Print Report" />
             {!isTechnician && (
               <Link
                 href={withReturnTo('/inventory/new', inventoryPath)}
@@ -101,7 +107,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
         </div>
 
         {/* Search + Filters */}
-        <div className="flex flex-wrap gap-3 items-center">
+        <div className="flex flex-wrap gap-3 items-center print:hidden">
           <Suspense>
             <SearchBar basePath="/inventory" placeholder="Search by name, code, brand, category…" />
           </Suspense>
@@ -126,7 +132,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
             <p className="text-slate-500 font-medium">No inventory items</p>
           </div>
         ) : (
-          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="print-report bg-white rounded-xl border border-slate-200 overflow-hidden">
             <table className="w-full">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-100">
@@ -136,7 +142,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                   {!isTechnician && <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 hidden lg:table-cell">Purchase Price</th>}
                   {!isTechnician && <th className="text-right text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 hidden lg:table-cell">Selling Price</th>}
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wider px-4 py-3 hidden md:table-cell">Location</th>
-                  <th className="px-4 py-3" />
+                  <th className="px-4 py-3 print:hidden" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
@@ -186,7 +192,7 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
                       <td className="px-4 py-3.5 hidden md:table-cell text-sm text-slate-600">
                         {item.storage_location ?? '—'}
                       </td>
-                      <td className="px-4 py-3.5 text-right">
+                      <td className="px-4 py-3.5 text-right print:hidden">
                         <Link
                           href={withReturnTo(`/inventory/${item.id}`, inventoryPath)}
                           className="text-xs text-blue-600 hover:text-blue-700 font-medium opacity-0 group-hover:opacity-100 transition-opacity"

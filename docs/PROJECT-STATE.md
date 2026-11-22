@@ -481,7 +481,15 @@ and public holidays remain excluded. Migration 070
 15 Nov 2026. Migration 071 (`071_harden_annual_leave_friday.sql`) was manually applied on
 16 Nov 2026; it makes payroll block on pending Friday-only Annual Leave and
 protects approved annual-leave Fridays from later public-holiday calendar
-changes. Existing salary-slip history is preserved: the
+changes. Migration 070 did not retroactively add Fridays to leave that was
+already approved: production diagnosis on 17 Nov 2026 found seven approved
+annual-leave applications still missing all Friday attendance. Migration 073
+(`073_backfill_annual_leave_fridays.sql`) was manually applied on 17 Nov 2026;
+it safely inserted those missing `unpaid_leave` Fridays only in unprocessed
+payroll months, refused conflicting attendance, and reconciled each
+application's requested-day count. A read-only production check immediately
+after application found zero remaining approved annual-leave Friday gaps. Existing
+salary-slip history is preserved: the
 exact approved annual-leave rows represented by an existing employee slip are
 marked as paid snapshot `leave`, while historical dates without a matching slip
 convert to `unpaid_leave`. New slips freeze `annual_leave_days` and
