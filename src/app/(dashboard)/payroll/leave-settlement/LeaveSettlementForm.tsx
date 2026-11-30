@@ -260,6 +260,10 @@ export function LeaveSettlementForm({
               {preview.fridayOvertime > 0 && row('Friday / holiday OT', preview.fridayOvertime)}
               {preview.absentDeduction > 0 && row(`Absence (${preview.absentDays} days)`, preview.absentDeduction, { negative: true })}
               {preview.annualLeaveDeduction > 0 && row(`Unpaid annual leave (${preview.annualLeaveDays} days)`, preview.annualLeaveDeduction, { negative: true })}
+              <div className="flex justify-between gap-4 py-3 font-semibold text-slate-900">
+                <span>Earned after leave / absence</span>
+                <span>{formatCurrency(preview.earnedBeforeRecovery)}</span>
+              </div>
               {canEditAdvanceRecovery ? (
                 <div className="py-3">
                   <div className="flex items-center justify-between gap-4">
@@ -307,7 +311,7 @@ export function LeaveSettlementForm({
             </div>
 
             <div className="flex justify-between items-center pt-4 mt-3 border-t border-slate-200">
-              <span className="font-semibold text-slate-900">Payable now</span>
+              <span className="font-semibold text-slate-900">Payable now after advance recovery</span>
               <span className="text-xl font-bold text-green-700">{formatCurrency(preview.netPayable)}</span>
             </div>
 

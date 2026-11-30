@@ -10,6 +10,7 @@ import { DateRangeFilter } from '@/components/ui/DateRangeFilter'
 import { InvoiceSearchBar } from './InvoiceSearchBar'
 import { InvoiceTableClient } from './InvoiceTableClient'
 import { currentPath, withReturnTo } from '@/lib/backNav'
+import { readPagedRows } from '@/lib/reportPaging'
 
 export const metadata = { title: 'Invoices' }
 
@@ -58,16 +59,32 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
     invoice_type: string; notes: string | null; customers: { full_name: string; mobile_number: string } | null
   }>
 
-  // Summary stats
-  const { data: allInvoicesRaw } = await supabase
-    .from('invoices')
-    .select('total_amount, amount_paid, balance_due, status')
-    .not('status', 'in', '(cancelled,written_off)')
-  const allInvoices = allInvoicesRaw as unknown as { total_amount: number; amount_paid: number; balance_due: number; status: string }[]
+  // Summary stats must read every invoice. A bare PostgREST query silently stops
+  // at 1,000 rows, which made this page disagree with Finance Reports.
+  const summaryFailures: string[] = []
+  const allInvoices = await readPagedRows<{
+    id: string
+    total_amount: number
+    amount_paid: number
+    balance_due: number
+    status: string
+    invoice_type: string
+  }>(
+    (pageFrom, pageTo) => supabase
+      .from('invoices')
+      .select('id, total_amount, amount_paid, balance_due, status, invoice_type')
+      .not('status', 'in', '(cancelled,written_off,draft)')
+      .order('invoice_date', { ascending: true })
+      .order('id', { ascending: true })
+      .range(pageFrom, pageTo),
+    summaryFailures,
+    'invoice summary',
+  )
 
-  const totalInvoiced = allInvoices?.reduce((s, i) => s + i.total_amount, 0) ?? 0
-  const totalCollected = allInvoices?.reduce((s, i) => s + i.amount_paid, 0) ?? 0
-  const totalPending = allInvoices?.reduce((s, i) => s + i.balance_due, 0) ?? 0
+  const invoiceSign = (invoiceType: string) => invoiceType === 'credit_note' ? -1 : 1
+  const totalInvoiced = allInvoices.reduce((sum, invoice) => sum + invoiceSign(invoice.invoice_type) * invoice.total_amount, 0)
+  const totalCollected = allInvoices.reduce((sum, invoice) => sum + invoiceSign(invoice.invoice_type) * invoice.amount_paid, 0)
+  const totalPending = allInvoices.reduce((sum, invoice) => sum + invoiceSign(invoice.invoice_type) * invoice.balance_due, 0)
   const overdueCount = allInvoices?.filter((i) => i.status === 'overdue').length ?? 0
 
   return (
@@ -100,6 +117,12 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       />
 
       <div className="p-6 space-y-6">
+        {summaryFailures.length > 0 && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <strong>These figures are incomplete.</strong> Could not fully load: {summaryFailures.join(', ')}. Invoice totals are not reliable until this is resolved.
+          </div>
+        )}
+
         {/* Summary Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[
@@ -152,7 +175,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
         {params.q && (
           <div className="flex items-center gap-2 text-sm text-slate-600">
             <Search className="w-4 h-4 text-slate-400" />
-            <span>Results for <span className="font-semibold text-slate-900">"{params.q}"</span></span>
+            <span>Results for <span className="font-semibold text-slate-900">&quot;{params.q}&quot;</span></span>
             <Link
               href={`/finance/invoices${params.status ? `?status=${params.status}` : ''}`}
               className="text-blue-500 hover:text-blue-700 text-xs underline"

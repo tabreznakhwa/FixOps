@@ -209,6 +209,16 @@ currently checks invoice/payment activity immediately before a separate write;
 a concurrent invoice/payment creation can still race that check until these
 mutations share a row-locked database transaction.
 
+### Finance invoice reconciliation
+
+An auditor comparison on 30 Nov 2026 found Finance Reports and the Invoices
+summary disagreeing because the Invoices page read only PostgREST's first 1,000
+summary rows, while Finance Reports explicitly paged all rows. Invoice summary
+KPIs now page every row with stable invoice-date-plus-ID ordering and surface
+incomplete-data failures. Both screens and CSV export now exclude drafts,
+cancelled and written-off documents from revenue/collection/outstanding KPIs;
+drafts remain visible in the invoice register but are not posted revenue.
+
 ### Monthly invoice merge and issued-invoice correction
 
 The Monthly Invoice screen now loads unpaid `issued` invoices rather than drafts.
@@ -488,7 +498,13 @@ annual-leave applications still missing all Friday attendance. Migration 073
 it safely inserted those missing `unpaid_leave` Fridays only in unprocessed
 payroll months, refused conflicting attendance, and reconciled each
 application's requested-day count. A read-only production check immediately
-after application found zero remaining approved annual-leave Friday gaps. Existing
+after application found zero remaining approved annual-leave Friday gaps. Owner/Admin can also change dates on an approved leave through the Leave
+Applications screen. Migration 074 (`074_edit_approved_leave_dates.sql`) was
+manually applied on 1 Dec 2026; it rebuilds the managed attendance atomically.
+Final review found that its first version over-blocked untouched intervening
+payroll months, lacked a joining-date guard, and could misattribute an old review
+note. Migration 075 (`075_harden_approved_leave_date_edit.sql`) corrects those
+defects and was manually applied on 1 Dec 2026 before deployment. Existing
 salary-slip history is preserved: the
 exact approved annual-leave rows represented by an existing employee slip are
 marked as paid snapshot `leave`, while historical dates without a matching slip

@@ -210,6 +210,8 @@ expectAll('src/app/(dashboard)/payroll/leave-settlement/LeaveSettlementForm.tsx'
   'annualLeaveDays',
   'annualLeaveDeduction',
   'Unpaid annual leave',
+  'Earned after leave / absence',
+  'Payable now after advance recovery',
 ])
 expectAll('src/app/(dashboard)/user-guide/page.tsx', [
   'Annual Leave (unpaid)',

@@ -60,6 +60,9 @@ export function LeaveApplicationsList({
   const [applications, setApplications] = useState(initialApplications)
   const [query, setQuery] = useState(initialQuery)
   const [reviewing, setReviewing] = useState<{ application: LeaveApplication; decision: 'approved' | 'rejected' } | null>(null)
+  const [editingDates, setEditingDates] = useState<LeaveApplication | null>(null)
+  const [editStartDate, setEditStartDate] = useState('')
+  const [editEndDate, setEditEndDate] = useState('')
   const [reviewNote, setReviewNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -100,6 +103,50 @@ export function LeaveApplicationsList({
     setReviewing({ application, decision })
     setReviewNote('')
     setError('')
+  }
+
+  function beginEditDates(application: LeaveApplication) {
+    setEditingDates(application)
+    setEditStartDate(application.start_date)
+    setEditEndDate(application.end_date)
+    setReviewNote('')
+    setError('')
+  }
+
+  async function submitDateEdit() {
+    if (!editingDates) return
+    if (!editStartDate || !editEndDate || editEndDate < editStartDate) {
+      setError('Enter a valid leave date range')
+      return
+    }
+    setSaving(true)
+    setError('')
+    try {
+      const response = await fetch(`/api/leave-applications/${editingDates.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'edit_dates',
+          start_date: editStartDate,
+          end_date: editEndDate,
+          review_note: reviewNote.trim() || null,
+        }),
+      })
+      const data = await response.json()
+      if (!response.ok) {
+        setError(data.error ?? 'Unable to edit approved leave dates')
+        return
+      }
+      setApplications((current) => current.map((item) => item.id === editingDates.id
+        ? { ...item, ...data }
+        : item))
+      setEditingDates(null)
+      router.refresh()
+    } catch {
+      setError('Network error. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   async function submitReview() {
@@ -221,7 +268,14 @@ export function LeaveApplicationsList({
                         </button>
                       </div>
                     )}
-                    {status === 'approved' && <CheckCircle2 className="h-6 w-6 flex-shrink-0 text-emerald-500" />}
+                    {status === 'approved' && (
+                      <div className="flex flex-shrink-0 items-center gap-2">
+                        <button onClick={() => beginEditDates(application)} className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-50">
+                          Change Dates
+                        </button>
+                        <CheckCircle2 className="h-6 w-6 text-emerald-500" />
+                      </div>
+                    )}
                   </div>
                 </div>
               )
@@ -257,6 +311,53 @@ export function LeaveApplicationsList({
           </div>
         )}
       </div>
+
+      {editingDates && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Change Approved Leave Dates</h2>
+                <p className="mt-1 text-sm text-slate-600">{editingDates.staff?.full_name} · current {formatDate(editingDates.start_date)} to {formatDate(editingDates.end_date)}</p>
+              </div>
+              <button onClick={() => setEditingDates(null)} disabled={saving} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><X className="h-5 w-5" /></button>
+            </div>
+
+            <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800">
+              The approved attendance rows will be rebuilt for the new dates. Dates in a processed payroll month cannot be changed.
+            </div>
+
+            {error && (
+              <div className="mt-4 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" /> {error}
+              </div>
+            )}
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">From</label>
+                <input type="date" value={editStartDate} onChange={(event) => { setEditStartDate(event.target.value); if (editEndDate < event.target.value) setEditEndDate(event.target.value) }} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-600">To</label>
+                <input type="date" min={editStartDate} value={editEndDate} onChange={(event) => setEditEndDate(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+              </div>
+            </div>
+            <div className="mt-4">
+              <label className="mb-1.5 block text-xs font-semibold text-slate-600">Reason for change (optional)</label>
+              <textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={3} maxLength={1000} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+            </div>
+
+            <div className="mt-5 flex gap-2">
+              <button onClick={submitDateEdit} disabled={saving} className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60">
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                {saving ? 'Saving…' : 'Save New Dates'}
+              </button>
+              <button onClick={() => setEditingDates(null)} disabled={saving} className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {reviewing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">

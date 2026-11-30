@@ -81,7 +81,7 @@ export default async function ReportsPage({
   let invQuery = supabase
     .from('invoices')
     .select(
-      'id, total_amount, amount_paid, balance_due, status, invoice_date, customer_id, customers(full_name)',
+      'id, total_amount, amount_paid, balance_due, status, invoice_type, invoice_date, customer_id, customers(full_name)',
     )
     .not('status', 'in', '(cancelled,written_off)')
 
@@ -114,8 +114,8 @@ export default async function ReportsPage({
     readPagedRows<any>(
       (pageFrom, pageTo) => (supabase as any)
         .from('invoices')
-        .select('id, invoice_date, total_amount, amount_paid, status')
-        .not('status', 'in', '(cancelled,written_off)')
+        .select('id, invoice_date, total_amount, amount_paid, status, invoice_type')
+        .not('status', 'in', '(cancelled,written_off,draft)')
         .gte('invoice_date', sixMonthsAgo.toISOString().split('T')[0])
         .order('invoice_date', { ascending: true })
         .order('id', { ascending: true })
@@ -151,15 +151,20 @@ export default async function ReportsPage({
     amount_paid: number
     balance_due: number
     status: string
+    invoice_type: string
     invoice_date: string
     customer_id: string
     customers: { full_name: string } | null
   }>
 
   // KPIs
-  const totalInvoiced = invoices.reduce((s, i) => s + i.total_amount, 0)
-  const totalCollected = invoices.reduce((s, i) => s + i.amount_paid, 0)
-  const totalOutstanding = invoices.reduce((s, i) => s + i.balance_due, 0)
+  // Drafts are editable proposals, not issued revenue or receivables. Keep them
+  // visible on the invoice list but exclude them from financial report KPIs.
+  const postedInvoices = invoices.filter((invoice) => invoice.status !== 'draft')
+  const invoiceSign = (invoiceType: string) => invoiceType === 'credit_note' ? -1 : 1
+  const totalInvoiced = postedInvoices.reduce((sum, invoice) => sum + invoiceSign(invoice.invoice_type) * invoice.total_amount, 0)
+  const totalCollected = postedInvoices.reduce((sum, invoice) => sum + invoiceSign(invoice.invoice_type) * invoice.amount_paid, 0)
+  const totalOutstanding = postedInvoices.reduce((sum, invoice) => sum + invoiceSign(invoice.invoice_type) * invoice.balance_due, 0)
   const collectionRate = totalInvoiced > 0 ? (totalCollected / totalInvoiced) * 100 : 0
 
   const allInvoices = (allInvoicesRaw ?? []) as unknown as Array<{
@@ -167,6 +172,7 @@ export default async function ReportsPage({
     total_amount: number
     amount_paid: number
     status: string
+    invoice_type: string
   }>
 
   // Aggregate by month
@@ -181,8 +187,8 @@ export default async function ReportsPage({
   for (const inv of allInvoices) {
     const key = inv.invoice_date.slice(0, 7)
     if (monthlyMap[key]) {
-      monthlyMap[key].invoiced += inv.total_amount
-      monthlyMap[key].collected += inv.amount_paid
+      monthlyMap[key].invoiced += invoiceSign(inv.invoice_type) * inv.total_amount
+      monthlyMap[key].collected += invoiceSign(inv.invoice_type) * inv.amount_paid
     }
   }
   const monthlyData = Object.values(monthlyMap)
@@ -233,15 +239,16 @@ export default async function ReportsPage({
 
   // Top 10 customers by revenue
   const customerMap: Record<string, { name: string; invoiced: number; paid: number; balance: number }> = {}
-  for (const inv of invoices) {
+  for (const inv of postedInvoices) {
     const name = inv.customers?.full_name ?? 'Unknown'
     const cid = inv.customer_id
     if (!customerMap[cid]) {
       customerMap[cid] = { name, invoiced: 0, paid: 0, balance: 0 }
     }
-    customerMap[cid].invoiced += inv.total_amount
-    customerMap[cid].paid += inv.amount_paid
-    customerMap[cid].balance += inv.balance_due
+    const sign = invoiceSign(inv.invoice_type)
+    customerMap[cid].invoiced += sign * inv.total_amount
+    customerMap[cid].paid += sign * inv.amount_paid
+    customerMap[cid].balance += sign * inv.balance_due
   }
   const topCustomers = Object.values(customerMap)
     .sort((a, b) => b.invoiced - a.invoiced)

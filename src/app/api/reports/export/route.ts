@@ -77,7 +77,7 @@ export async function GET(request: NextRequest) {
             'id, invoice_number, invoice_date, due_date, status, invoice_type, subtotal, discount_amount, tax_amount, total_amount, amount_paid, balance_due, customers(full_name)',
           )
           .eq('organization_id', profile.organization_id)
-          .not('status', 'in', '(cancelled,written_off)')
+          .not('status', 'in', '(cancelled,written_off,draft)')
           .order('invoice_date', { ascending: false })
           .order('id', { ascending: false })
 
