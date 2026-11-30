@@ -54,6 +54,7 @@ for (const marker of [
   'Change Approved Leave Dates',
   "action: 'edit_dates'",
   'Save New Dates',
+  'text-slate-900 [color-scheme:light]',
 ]) {
   assert.ok(list.includes(marker), `approved leave date edit UI missing: ${marker}`)
 }

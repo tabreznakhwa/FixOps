@@ -336,16 +336,16 @@ export function LeaveApplicationsList({
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-600">From</label>
-                <input type="date" value={editStartDate} onChange={(event) => { setEditStartDate(event.target.value); if (editEndDate < event.target.value) setEditEndDate(event.target.value) }} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+                <input type="date" value={editStartDate} onChange={(event) => { setEditStartDate(event.target.value); if (editEndDate < event.target.value) setEditEndDate(event.target.value) }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 [color-scheme:light] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
               </div>
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-slate-600">To</label>
-                <input type="date" min={editStartDate} value={editEndDate} onChange={(event) => setEditEndDate(event.target.value)} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+                <input type="date" min={editStartDate} value={editEndDate} onChange={(event) => setEditEndDate(event.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 [color-scheme:light] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
               </div>
             </div>
             <div className="mt-4">
               <label className="mb-1.5 block text-xs font-semibold text-slate-600">Reason for change (optional)</label>
-              <textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={3} maxLength={1000} className="w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
+              <textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} rows={3} maxLength={1000} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 [color-scheme:light] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" />
             </div>
 
             <div className="mt-5 flex gap-2">
