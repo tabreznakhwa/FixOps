@@ -209,6 +209,16 @@ currently checks invoice/payment activity immediately before a separate write;
 a concurrent invoice/payment creation can still race that check until these
 mutations share a row-locked database transaction.
 
+### Opening receivable reversals
+
+Opening Receivables uses an accounting reversal rather than deleting the source
+row, so `balance_due` remains as the immutable source amount while
+`reversal_posting_id` marks it inactive. Receivables previously filtered only
+`balance_due > 0`, causing reversed rows to remain visible there after they
+disappeared from Opening Receivables. Both the main and safety-probe paged reads
+now require `reversal_posting_id IS NULL`. A production diagnosis on 12 Dec 2026
+confirmed two reversed KWD 35 opening entries for Abdallah Mubarak were affected.
+
 ### Finance invoice reconciliation
 
 An auditor comparison on 30 Nov 2026 found Finance Reports and the Invoices

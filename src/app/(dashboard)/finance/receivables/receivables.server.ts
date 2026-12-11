@@ -29,6 +29,7 @@ export type OpeningReceivableRecord = {
   balance_due: number
   due_date: string | null
   invoice_date: string
+  reversal_posting_id: string | null
   customers: {
     id: string
     full_name: string
@@ -65,6 +66,8 @@ async function fetchReceivablePages<T extends { customer_id: string; id: string 
 
       if (source === 'invoices') {
         query = query.in('status', ['issued', 'partial', 'overdue'])
+      } else {
+        query = query.is('reversal_posting_id', null)
       }
 
       // Keyset paging avoids offset drift if a receivable is inserted or removed
@@ -99,6 +102,8 @@ async function fetchReceivablePages<T extends { customer_id: string; id: string 
 
     if (source === 'invoices') {
       probe = probe.in('status', ['issued', 'partial', 'overdue'])
+    } else {
+      probe = probe.is('reversal_posting_id', null)
     }
     if (cursor) {
       probe = probe.or(
@@ -138,6 +143,6 @@ export function fetchAllOpeningReceivables(client: PostgrestClient) {
   return fetchReceivablePages<OpeningReceivableRecord>(
     client,
     'opening_receivables',
-    'id, invoice_ref, customer_id, balance_due, due_date, invoice_date, customers(id, full_name, mobile_number, area)',
+    'id, invoice_ref, customer_id, balance_due, due_date, invoice_date, reversal_posting_id, customers(id, full_name, mobile_number, area)',
   )
 }
