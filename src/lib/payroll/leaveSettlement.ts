@@ -166,11 +166,14 @@ export function calcLeaveSettlement(
   // Annual leave is unpaid for this settlement. Keep it separate from ordinary
   // absence because its daily base also includes food. Compensation and sick
   // leave remain paid and therefore do not contribute to either deduction.
-  const annualLeaveDays = inWindow.reduce(
-    (sum, row) => sum + (
-      row.status === 'unpaid_leave' && row.isApprovedAnnualLeave ? 1 : 0
+  const annualLeaveDays = Math.min(
+    PAYROLL_DAYS_IN_MONTH,
+    inWindow.reduce(
+      (sum, row) => sum + (
+        row.status === 'unpaid_leave' && row.isApprovedAnnualLeave ? 1 : 0
+      ),
+      0,
     ),
-    0
   )
   const annualLeaveDeduction = annualLeaveDays > 0
     ? Math.round(

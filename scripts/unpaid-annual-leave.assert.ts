@@ -81,6 +81,33 @@ const orphanUnpaid = calcLeaveSettlement(
 assert.equal(orphanUnpaid.annualLeaveDays, 0, 'unlinked unpaid status must not become approved annual leave')
 assert.equal(orphanUnpaid.annualLeaveDeduction, 0)
 
+const thirtyOneDays = calcLeaveSettlement(
+  staff,
+  Array.from({ length: 31 }, (_, index) => ({
+    date: `2026-12-${String(index + 1).padStart(2, '0')}`,
+    status: 'unpaid_leave',
+    isApprovedAnnualLeave: true,
+    overtime_hours: 0,
+    friday_ot_amount: 0,
+  })),
+  '2026-12-01',
+  '2026-12-31',
+  '2026-12-31',
+)
+assert.equal(thirtyOneDays.annualLeaveDays, 30, '31-day months must cap unpaid leave at the 30-day payroll base')
+assert.equal(thirtyOneDays.netPayable, 0, 'a full month of unpaid leave must never produce negative pay')
+
+const payrollCapMigration = read('supabase/migrations/076_cap_unpaid_leave_at_30_days.sql')
+for (const marker of [
+  'least(30, coalesce(sum(',
+  'v_annual_leave_deduction := least(',
+  'v_non_advance_deductions := least(v_gross',
+  'v_advance_deduction := least(',
+  'v_net := greatest(0',
+]) {
+  assert.ok(payrollCapMigration.includes(marker), `30-day payroll cap migration missing: ${marker}`)
+}
+
 const migrationPath = 'supabase/migrations/056_unpaid_annual_leave_payroll.sql'
 const migration = read(migrationPath)
 
@@ -194,12 +221,13 @@ expectAll('src/app/api/payroll/leave-settlement/route.ts', [
 expectAll('src/app/(dashboard)/payroll/process/page.tsx', [
   "rec.status === 'unpaid_leave'",
   'annualLeaveDaysMap',
+  'Math.min(30, (annualLeaveDaysMap',
 ])
 expectAll('src/app/(dashboard)/payroll/process/PayrollEntryForm.tsx', [
   'Basic + Allowance + Food + Fixed OT per day',
   'return roundMoney(raw, 3)',
   'const gross = roundMoney(',
-  'const net = roundMoney(',
+  'const net = Math.max(0, roundMoney(',
 ])
 expectAll('src/app/(dashboard)/payroll/slips/[runId]/[staffId]/page.tsx', [
   'annual_leave_days',

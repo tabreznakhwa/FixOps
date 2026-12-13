@@ -341,6 +341,15 @@ WHERE pi.status = 'cancelled' ORDER BY pi.invoice_date DESC;
 ```
 
 ### Attendance & payroll
+
+Payroll uses a fixed 30-day salary base. In a 31-day month, a full-month annual
+leave creates 31 legitimate attendance rows but only 30 chargeable payroll days;
+counting all 31 deducted 31/30 salary and displayed a negative net. Migration 076
+(`076_cap_unpaid_leave_at_30_days.sql`) was manually applied on 13 Dec 2026; it
+caps chargeable annual leave at 30, caps non-advance deductions at gross salary,
+limits advance recovery to the remaining earnings, and floors net pay at zero. The preview and leave-settlement
+calculator use the same cap while keeping all calendar attendance rows intact.
+
 An active `attendance_kiosk` login linked through `staff.user_id` is an employee
 self-service login: it can clock only its own attendance, view only its own
 attendance history and payslips, and manage only its own leave applications.

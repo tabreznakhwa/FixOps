@@ -44,10 +44,25 @@ export function PayrollEntryForm({ month, year, staff, absentDaysMap, annualLeav
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
+  function defaultAdvanceDeduction(s: StaffRow) {
+    const outstanding = s.advance_balance ?? 0
+    if (outstanding <= 0) return ''
+    const allowance = (s.housing_allowance ?? 0) + (s.transport_allowance ?? 0) + (s.other_allowance ?? 0)
+    const food = s.food_allowance ?? 0
+    const fixedOT = isFixedOtMonth(month) && s.overtime_eligible ? (s.fixed_overtime_monthly ?? 0) : 0
+    const normalOT = calcNormalOT(s.basic_salary ?? 0, normalOtPaidHoursMap[s.id] ?? 0)
+    const fridayOT = fridayOtAmountMap[s.id] ?? 0
+    const gross = roundMoney((s.basic_salary ?? 0) + allowance + food + fixedOT + normalOT + fridayOT, 2)
+    const absentDeduct = calcAbsentDeduction(s, absentDaysMap[s.id] ?? 0, fixedOT)
+    const annualLeaveDeduct = calcAnnualLeaveDeduction(s, annualLeaveDaysMap[s.id] ?? 0, fixedOT)
+    const available = Math.max(0, roundMoney(gross - absentDeduct - annualLeaveDeduct, 3))
+    return available > 0 ? String(Math.min(outstanding, available)) : ''
+  }
+
   const [entries, setEntries] = useState<Record<string, EntryState>>(
     Object.fromEntries(staff.map((s) => [s.id, {
       food_deduction: '',
-      advance_deduction: (s.advance_balance ?? 0) > 0 ? String(s.advance_balance) : '',
+      advance_deduction: defaultAdvanceDeduction(s),
     }]))
   )
 
@@ -79,9 +94,11 @@ export function PayrollEntryForm({ month, year, staff, absentDaysMap, annualLeav
   function calcAnnualLeaveDeduction(s: StaffRow, annualLeaveDays: number, fixedOT: number) {
     const allowance = (s.housing_allowance ?? 0) + (s.transport_allowance ?? 0) + (s.other_allowance ?? 0)
     const food = s.food_allowance ?? 0
-    if (annualLeaveDays <= 0) return 0
-    // Match process_payroll's round(x, 3) exactly so the preview equals the slip.
-    const raw = ((s.basic_salary ?? 0) + allowance + food + fixedOT) / 30 * annualLeaveDays
+    const chargeableDays = Math.min(30, Math.max(0, annualLeaveDays))
+    if (chargeableDays <= 0) return 0
+    // Payroll always uses a 30-day salary base, so a 31-day calendar month can
+    // never deduct more than one full monthly salary.
+    const raw = ((s.basic_salary ?? 0) + allowance + food + fixedOT) / 30 * chargeableDays
     return roundMoney(raw, 3)
   }
 
@@ -89,11 +106,25 @@ export function PayrollEntryForm({ month, year, staff, absentDaysMap, annualLeav
     setLoading(true)
     setError('')
     try {
-      const entriesArray = staff.map((s) => ({
-        staff_id: s.id,
-        food_deduction: parseManualDeduction(entries[s.id]?.food_deduction || '0'),
-        advance_deduction: parseManualDeduction(entries[s.id]?.advance_deduction || '0', 3),
-      }))
+      const entriesArray = staff.map((s) => {
+        const allowance = (s.housing_allowance ?? 0) + (s.transport_allowance ?? 0) + (s.other_allowance ?? 0)
+        const food = s.food_allowance ?? 0
+        const fixedOT = isFixedOtMonth(month) && s.overtime_eligible ? (s.fixed_overtime_monthly ?? 0) : 0
+        const normalOT = calcNormalOT(s.basic_salary ?? 0, normalOtPaidHoursMap[s.id] ?? 0)
+        const fridayOT = fridayOtAmountMap[s.id] ?? 0
+        const gross = roundMoney((s.basic_salary ?? 0) + allowance + food + fixedOT + normalOT + fridayOT, 2)
+        const absentDeduct = calcAbsentDeduction(s, absentDaysMap[s.id] ?? 0, fixedOT)
+        const annualLeaveDeduct = calcAnnualLeaveDeduction(s, annualLeaveDaysMap[s.id] ?? 0, fixedOT)
+        const foodDeduct = parseManualDeduction(entries[s.id]?.food_deduction || '0')
+        const nonAdvanceDeductions = Math.min(gross, roundMoney(absentDeduct + annualLeaveDeduct + foodDeduct, 3))
+        const availableForAdvance = Math.max(0, roundMoney(gross - nonAdvanceDeductions, 3))
+        const requestedAdvance = parseManualDeduction(entries[s.id]?.advance_deduction || '0', 3)
+        return {
+          staff_id: s.id,
+          food_deduction: foodDeduct,
+          advance_deduction: Math.min(requestedAdvance, s.advance_balance ?? 0, availableForAdvance),
+        }
+      })
       const res = await fetch('/api/payroll/process', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -232,7 +263,7 @@ export function PayrollEntryForm({ month, year, staff, absentDaysMap, annualLeav
                 const absentDays = absentDaysMap[s.id] ?? 0
                 const absentDeduct = calcAbsentDeduction(s, absentDays, fixedOT)
 
-                const annualLeaveDays = annualLeaveDaysMap[s.id] ?? 0
+                const annualLeaveDays = Math.min(30, annualLeaveDaysMap[s.id] ?? 0)
                 const annualLeaveDeduct = calcAnnualLeaveDeduction(s, annualLeaveDays, fixedOT)
 
                 const foodDeduct = parseManualDeduction(entries[s.id]?.food_deduction || '0')
@@ -242,8 +273,8 @@ export function PayrollEntryForm({ month, year, staff, absentDaysMap, annualLeav
                 const totalAllowance = roundMoney(allowance + food, 2)
                 const totalOT = roundMoney(fixedOT + normalOT + fridayOT, 2)
                 const gross = roundMoney((s.basic_salary ?? 0) + totalAllowance + totalOT, 2)
-                const nonAdvanceDeductions = roundMoney(absentDeduct + annualLeaveDeduct + foodDeduct, 3)
-                const net = roundMoney(gross - advDeduct - nonAdvanceDeductions, 3)
+                const nonAdvanceDeductions = Math.min(gross, roundMoney(absentDeduct + annualLeaveDeduct + foodDeduct, 3))
+                const net = Math.max(0, roundMoney(gross - advDeduct - nonAdvanceDeductions, 3))
                 const allowanceName = s.allowance_name ?? 'Allowance'
 
                 return (

@@ -205,7 +205,7 @@ export default async function PayrollProcessPage({
       && rec.leave_application_id
       && approvedAnnualLeaveIds.has(rec.leave_application_id)
     ) {
-      annualLeaveDaysMap[rec.staff_id] = (annualLeaveDaysMap[rec.staff_id] ?? 0) + 1
+      annualLeaveDaysMap[rec.staff_id] = Math.min(30, (annualLeaveDaysMap[rec.staff_id] ?? 0) + 1)
     }
     const [y, m, d] = rec.date.split('-').map(Number)
     const isFridayOrHol = new Date(y, m - 1, d).getDay() === 5 || rec.is_public_holiday
